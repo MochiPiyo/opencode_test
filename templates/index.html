@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MNIST Model Evaluation</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
+        h1 { text-align: center; color: #333; }
+        .button-container { text-align: center; margin-bottom: 20px; }
+        button {
+            background: #4CAF50; color: white; padding: 12px 24px; border: none;
+            border-radius: 4px; cursor: pointer; font-size: 16px;
+        }
+        button:hover { background: #45a049; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 1200px; margin: 0 auto; }
+        .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); text-align: center; }
+        .image-container img { max-width: 100%; height: auto; border: 1px solid #ddd; }
+        .labels { margin-top: 10px; font-size: 14px; }
+        .correct { color: green; font-weight: bold; }
+        .incorrect { color: red; font-weight: bold; }
+        .chart-container { height: 150px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h1>MNIST Model Evaluation</h1>
+    <div class="button-container">
+        <button onclick="loadNewImages()">Load New Images</button>
+    </div>
+    <div class="grid" id="grid"></div>
+
+    <script>
+        async function loadNewImages() {
+            const response = await fetch('/api/predict');
+            const samples = await response.json();
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            
+            samples.forEach((sample, i) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                
+                const correct = sample.ground_truth === sample.prediction;
+                const statusClass = correct ? 'correct' : 'incorrect';
+                const statusText = correct ? '✓ Correct' : '✗ Incorrect';
+                
+                card.innerHTML = `
+                    <div class="image-container">
+                        <img src="data:image/png;base64,${sample.image}" alt="MNIST digit">
+                    </div>
+                    <div class="labels">
+                        <p><strong>Ground Truth:</strong> ${sample.ground_truth}</p>
+                        <p><strong>Prediction:</strong> ${sample.prediction} <span class="${statusClass}">${statusText}</span></p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="chart-${i}"></canvas>
+                    </div>
+                `;
+                grid.appendChild(card);
+                
+                const ctx = document.getElementById(`chart-${i}`).getContext('2d');
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['0','1','2','3','4','5','6','7','8','9'],
+                        datasets: [{
+                            label: 'Logit',
+                            data: sample.logits,
+                            backgroundColor: sample.logits.map((l, idx) => 
+                                idx === sample.prediction ? '#4CAF50' : '#e0e0e0'
+                            ),
+                            borderColor: sample.logits.map((l, idx) => 
+                                idx === sample.prediction ? '#2E7D32' : '#bdbdbd'
+                            ),
+                            borderWidth: 1,
+                        }],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true, ticks: { maxTicksLimit: 5 } } },
+                    },
+                });
+            });
+        }
+
+        loadNewImages();
+    </script>
+</body>
+</html>
